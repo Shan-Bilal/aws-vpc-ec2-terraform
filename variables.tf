@@ -1,4 +1,4 @@
-﻿variable "aws_region" {
+variable "aws_region" {
   description = "AWS deployment region (Frankfurt)"
   type        = string
   default     = "eu-central-1"
