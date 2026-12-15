@@ -39,3 +39,33 @@ variable "private_subnet_cidrs" {
   type        = list(string)
   default     = ["10.0.11.0/24", "10.0.12.0/24"]
 }
+
+variable "certificate_arn" {
+  description = "ARN of an issued ACM certificate in the deployment region"
+  type        = string
+}
+
+variable "allowed_client_cidr" {
+  description = "Source IPv4 CIDR permitted to use the demo"
+  type        = string
+  validation {
+    condition     = can(cidrnetmask(var.allowed_client_cidr)) && try(tonumber(split("/", var.allowed_client_cidr)[1]) >= 24, false)
+    error_message = "Provide a valid IPv4 CIDR with a prefix between /24 and /32."
+  }
+}
+
+variable "alb_logs_bucket" {
+  description = "Existing same-region S3 bucket authorized for ALB access logs"
+  type        = string
+}
+
+variable "enable_deletion_protection" {
+  description = "Disable only for deliberate ALB teardown"
+  type        = bool
+  default     = true
+}
+
+variable "flow_logs_bucket_arn" {
+  description = "ARN of an existing S3 bucket authorized for VPC flow log delivery"
+  type        = string
+}

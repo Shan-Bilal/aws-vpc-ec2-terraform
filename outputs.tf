@@ -4,6 +4,6 @@ output "vpc_id" {
 }
 
 output "alb_endpoint" {
-  description = "URL to access the load-balanced web servers"
-  value       = "http://${module.compute.alb_dns_name}"
+  description = "ALB DNS hostname; create a DNS record matching your certificate"
+  value       = module.compute.alb_dns_name
 }

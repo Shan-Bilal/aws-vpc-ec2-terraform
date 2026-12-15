@@ -10,15 +10,15 @@ data "aws_ami" "al2023" {
 
 resource "aws_security_group" "alb" {
   name        = "${var.project_name}-alb-sg"
-  description = "Allow HTTP inbound traffic to ALB"
+  description = "Allow TLS from the demo client range"
   vpc_id      = var.vpc_id
 
   ingress {
-    description = "HTTP from internet"
-    from_port   = 80
-    to_port     = 80
+    description = "HTTPS from approved client range"
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.allowed_client_cidr]
   }
 
   egress {
@@ -53,15 +53,24 @@ resource "aws_security_group" "ec2" {
 }
 
 resource "aws_lb" "this" {
+  #checkov:skip=CKV2_AWS_20:HTTPS-only listener; plaintext HTTP deliberately is not exposed.
+  #checkov:skip=CKV2_AWS_28:Demo is restricted to an explicitly approved /24 or narrower source CIDR; attach WAF before widening access.
   name                       = "${var.project_name}-alb"
   internal                   = false
   load_balancer_type         = "application"
   security_groups            = [aws_security_group.alb.id]
   subnets                    = var.public_subnet_ids
   drop_invalid_header_fields = true
+  enable_deletion_protection = var.enable_deletion_protection
+  access_logs {
+    bucket  = var.alb_logs_bucket
+    prefix  = "alb"
+    enabled = true
+  }
 }
 
 resource "aws_lb_target_group" "this" {
+  #checkov:skip=CKV_AWS_378:TLS ends at the ALB; private demo targets accept port 80 only from the ALB security group and serve no sensitive data.
   name     = "${var.project_name}-tg"
   port     = 80
   protocol = "HTTP"
@@ -74,10 +83,17 @@ resource "aws_lb_target_group" "this" {
   }
 }
 
-resource "aws_lb_listener" "http" {
+moved {
+  from = aws_lb_listener.http
+  to   = aws_lb_listener.https
+}
+
+resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
-  port              = 80
-  protocol          = "HTTP"
+  port              = 443
+  protocol          = "HTTPS"
+  certificate_arn   = var.certificate_arn
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
 
   default_action {
     type             = "forward"
@@ -115,6 +131,12 @@ resource "aws_autoscaling_group" "this" {
   min_size            = 1
   vpc_zone_identifier = var.private_subnet_ids
   target_group_arns   = [aws_lb_target_group.this.arn]
+
+  tag {
+    key                 = "Name"
+    value               = "${var.project_name}-web"
+    propagate_at_launch = true
+  }
 
   launch_template {
     id      = aws_launch_template.this.id
