@@ -22,3 +22,8 @@ variable "private_subnet_cidrs" {
   description = "CIDR blocks for private subnets"
   type        = list(string)
 }
+
+variable "flow_logs_bucket_arn" {
+  description = "ARN of an existing S3 bucket authorized for VPC flow log delivery"
+  type        = string
+}
